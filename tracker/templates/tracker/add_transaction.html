@@ -1,0 +1,110 @@
+{% extends 'tracker/base.html' %}
+{% block title %}{{ action }} Transaction — Budget Tracker{% endblock %}
+{% block page_title %}{{ action }} Transaction{% endblock %}
+
+{% block content %}
+<div class="page-content">
+  <div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6">
+      <div class="content-card">
+        <div class="content-card-header">
+          <h5 class="mb-0">
+            <i class="bi bi-{% if action == 'Add' %}plus-circle-fill{% else %}pencil-fill{% endif %} me-2 text-primary"></i>
+            {{ action }} Transaction
+          </h5>
+        </div>
+        <div class="content-card-body">
+          <form method="post" id="transactionForm" novalidate>
+            {% csrf_token %}
+
+            <!-- Type Selector -->
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Transaction Type</label>
+              <div class="type-selector" id="typeSelectorWrapper">
+                <label class="type-option" id="incomeOption">
+                  <input type="radio" name="type_radio" value="income" class="d-none" />
+                  <i class="bi bi-arrow-down-circle-fill me-2"></i>Income
+                </label>
+                <label class="type-option" id="expenseOption">
+                  <input type="radio" name="type_radio" value="expense" class="d-none" />
+                  <i class="bi bi-arrow-up-circle-fill me-2"></i>Expense
+                </label>
+              </div>
+              {{ form.type }}
+              {% if form.type.errors %}
+                <div class="invalid-feedback d-block">{{ form.type.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Amount -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Amount (₹) <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-currency-rupee"></i></span>
+                {{ form.amount }}
+              </div>
+              {% if form.amount.errors %}
+                <div class="invalid-feedback d-block">{{ form.amount.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Category -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
+              {{ form.category }}
+              {% if form.category.errors %}
+                <div class="invalid-feedback d-block">{{ form.category.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Date -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Date <span class="text-danger">*</span></label>
+              {{ form.date }}
+              {% if form.date.errors %}
+                <div class="invalid-feedback d-block">{{ form.date.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Description -->
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Description</label>
+              {{ form.description }}
+            </div>
+
+            <div class="d-flex gap-3">
+              <button type="submit" class="btn btn-primary flex-fill" id="submitTransactionBtn">
+                <i class="bi bi-check-lg me-1"></i>{{ action }} Transaction
+              </button>
+              <a href="{% url 'tracker:transaction_list' %}" class="btn btn-outline-secondary flex-fill">
+                <i class="bi bi-x-lg me-1"></i>Cancel
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Type selector behaviour
+  const typeSelect = document.getElementById('id_type');
+  const incomeOption = document.getElementById('incomeOption');
+  const expenseOption = document.getElementById('expenseOption');
+
+  function updateTypeUI(val) {
+    incomeOption.classList.toggle('active-income', val === 'income');
+    expenseOption.classList.toggle('active-expense', val === 'expense');
+    typeSelect.value = val;
+  }
+
+  // Initialise from form value
+  updateTypeUI(typeSelect.value || 'expense');
+
+  incomeOption.addEventListener('click', () => updateTypeUI('income'));
+  expenseOption.addEventListener('click', () => updateTypeUI('expense'));
+</script>
+{% endblock %}

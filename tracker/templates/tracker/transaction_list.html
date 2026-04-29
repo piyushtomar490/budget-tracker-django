@@ -1,0 +1,187 @@
+{% extends 'tracker/base.html' %}
+{% block title %}Transactions — Budget Tracker{% endblock %}
+{% block page_title %}Transaction History{% endblock %}
+
+{% block content %}
+<div class="page-content">
+
+  <!-- Filter Card -->
+  <div class="content-card mb-4">
+    <div class="content-card-header">
+      <h5 class="mb-0"><i class="bi bi-funnel-fill me-2 text-primary"></i>Filter & Search</h5>
+    </div>
+    <div class="content-card-body">
+      <form method="get" id="filterForm">
+        <div class="row g-3">
+          <div class="col-md-4">
+            {{ filter_form.search.label_tag }}
+            {{ filter_form.search }}
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Type</label>
+            {{ filter_form.type }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Category</label>
+            {{ filter_form.category }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Month</label>
+            {{ filter_form.month }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">From Date</label>
+            {{ filter_form.date_from }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">To Date</label>
+            {{ filter_form.date_to }}
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Year</label>
+            {{ filter_form.year }}
+          </div>
+          <div class="col-md-4 d-flex align-items-end gap-2">
+            <button type="submit" class="btn btn-primary flex-fill" id="applyFilterBtn">
+              <i class="bi bi-search me-1"></i>Apply
+            </button>
+            <a href="{% url 'tracker:transaction_list' %}" class="btn btn-outline-secondary flex-fill">
+              <i class="bi bi-x-lg me-1"></i>Clear
+            </a>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Summary Strip -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-4">
+      <div class="mini-stat mini-income">
+        <i class="bi bi-arrow-down-circle me-2"></i>
+        <span>Income: <strong>₹{{ total_income|floatformat:2 }}</strong></span>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="mini-stat mini-expense">
+        <i class="bi bi-arrow-up-circle me-2"></i>
+        <span>Expense: <strong>₹{{ total_expense|floatformat:2 }}</strong></span>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="mini-stat {% if balance >= 0 %}mini-balance{% else %}mini-danger{% endif %}">
+        <i class="bi bi-wallet me-2"></i>
+        <span>Balance: <strong>₹{{ balance|floatformat:2 }}</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transactions Table -->
+  <div class="content-card">
+    <div class="content-card-header d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">
+        <i class="bi bi-table me-2 text-primary"></i>
+        All Transactions
+        <span class="badge bg-secondary ms-2">{{ total_count }}</span>
+      </h5>
+      <a href="{% url 'tracker:add_transaction' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>New
+      </a>
+    </div>
+    <div class="content-card-body p-0">
+      {% if page_obj %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="transactionsTable">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Type</th>
+              <th class="text-end">Amount</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in page_obj %}
+            <tr>
+              <td class="text-muted small">{{ forloop.counter|add:page_obj.start_index|add:"-1" }}</td>
+              <td><span class="text-muted small">{{ t.date|date:"d M Y" }}</span></td>
+              <td>
+                <span class="category-badge cat-{{ t.category|lower }}">
+                  <i class="bi bi-tag-fill me-1"></i>{{ t.category }}
+                </span>
+              </td>
+              <td class="text-truncate" style="max-width:200px" title="{{ t.description }}">
+                {{ t.description|default:"—" }}
+              </td>
+              <td>
+                {% if t.type == 'income' %}
+                  <span class="badge-type income"><i class="bi bi-arrow-down me-1"></i>Income</span>
+                {% else %}
+                  <span class="badge-type expense"><i class="bi bi-arrow-up me-1"></i>Expense</span>
+                {% endif %}
+              </td>
+              <td class="text-end fw-semibold {% if t.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                {% if t.type == 'income' %}+{% else %}-{% endif %}₹{{ t.amount|floatformat:2 }}
+              </td>
+              <td class="text-center">
+                <a href="{% url 'tracker:edit_transaction' t.pk %}" class="btn btn-xs btn-outline-secondary me-1" title="Edit">
+                  <i class="bi bi-pencil-fill"></i>
+                </a>
+                <a href="{% url 'tracker:delete_transaction' t.pk %}" class="btn btn-xs btn-outline-danger" title="Delete">
+                  <i class="bi bi-trash-fill"></i>
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      {% if page_obj.has_other_pages %}
+      <div class="d-flex justify-content-center py-3">
+        <nav aria-label="Page navigation">
+          <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page_obj.previous_page_number }}&{{ request.GET.urlencode }}">
+                <i class="bi bi-chevron-left"></i>
+              </a>
+            </li>
+            {% endif %}
+            {% for i in page_obj.paginator.page_range %}
+              {% if page_obj.number == i %}
+                <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+              {% elif i > page_obj.number|add:'-3' and i < page_obj.number|add:'3' %}
+                <li class="page-item"><a class="page-link" href="?page={{ i }}&{{ request.GET.urlencode }}">{{ i }}</a></li>
+              {% endif %}
+            {% endfor %}
+            {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page_obj.next_page_number }}&{{ request.GET.urlencode }}">
+                <i class="bi bi-chevron-right"></i>
+              </a>
+            </li>
+            {% endif %}
+          </ul>
+        </nav>
+      </div>
+      {% endif %}
+
+      {% else %}
+      <div class="empty-state">
+        <i class="bi bi-inbox fs-1 text-muted"></i>
+        <p class="mt-2 text-muted">No transactions found.</p>
+        <a href="{% url 'tracker:add_transaction' %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg me-1"></i>Add Transaction
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

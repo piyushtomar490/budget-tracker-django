@@ -1,0 +1,247 @@
+{% extends 'tracker/base.html' %}
+{% block title %}Dashboard — Budget Tracker{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-content">
+
+  <!-- Overspending Alert -->
+  {% if overspending %}
+  <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center mb-4 rounded-3" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-4 me-3 text-danger"></i>
+    <div>
+      <strong>Overspending Alert!</strong> Your expenses exceed your income by
+      <strong>₹{{ balance|floatformat:2 }}</strong>. Consider reviewing your spending habits.
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endif %}
+
+  <!-- Summary Cards -->
+  <div class="row g-4 mb-4">
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card stat-card-income">
+        <div class="stat-icon"><i class="bi bi-arrow-down-circle-fill"></i></div>
+        <div class="stat-body">
+          <div class="stat-label">Total Income</div>
+          <div class="stat-value">₹{{ total_income|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card stat-card-expense">
+        <div class="stat-icon"><i class="bi bi-arrow-up-circle-fill"></i></div>
+        <div class="stat-body">
+          <div class="stat-label">Total Expenses</div>
+          <div class="stat-value">₹{{ total_expense|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card {% if balance >= 0 %}stat-card-balance{% else %}stat-card-danger{% endif %}">
+        <div class="stat-icon"><i class="bi bi-wallet-fill"></i></div>
+        <div class="stat-body">
+          <div class="stat-label">Balance</div>
+          <div class="stat-value">₹{{ balance|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card stat-card-purple">
+        <div class="stat-icon"><i class="bi bi-receipt"></i></div>
+        <div class="stat-body">
+          <div class="stat-label">Transactions</div>
+          <div class="stat-value">{{ recent_transactions.count }}</div>
+          <div class="stat-sub"><a href="{% url 'tracker:transaction_list' %}">View all →</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="row g-4 mb-4">
+    <!-- Expense Pie Chart -->
+    <div class="col-lg-5">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h5 class="chart-title"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Expense Distribution</h5>
+        </div>
+        <div class="chart-body">
+          <canvas id="expensePieChart" height="280"></canvas>
+          {% if not expense_by_category or expense_by_category == '{}' %}
+          <div class="chart-empty">
+            <i class="bi bi-bar-chart-line fs-1 text-muted"></i>
+            <p class="mt-2 text-muted">No expense data yet</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <!-- Monthly Bar Chart -->
+    <div class="col-lg-7">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h5 class="chart-title"><i class="bi bi-bar-chart-fill me-2 text-success"></i>{{ current_year }} Monthly Summary</h5>
+        </div>
+        <div class="chart-body">
+          <canvas id="monthlyBarChart" height="280"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Transactions -->
+  <div class="content-card">
+    <div class="content-card-header d-flex justify-content-between align-items-center">
+      <h5 class="mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>Recent Transactions</h5>
+      <a href="{% url 'tracker:transaction_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+    </div>
+    <div class="content-card-body p-0">
+      {% if recent_transactions %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Type</th>
+              <th class="text-end">Amount</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in recent_transactions %}
+            <tr>
+              <td><span class="text-muted small">{{ t.date|date:"d M Y" }}</span></td>
+              <td>
+                <span class="category-badge cat-{{ t.category|lower }}">{{ t.category }}</span>
+              </td>
+              <td class="text-truncate" style="max-width:160px">{{ t.description|default:"—" }}</td>
+              <td>
+                {% if t.type == 'income' %}
+                  <span class="badge-type income">Income</span>
+                {% else %}
+                  <span class="badge-type expense">Expense</span>
+                {% endif %}
+              </td>
+              <td class="text-end fw-semibold {% if t.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                {% if t.type == 'income' %}+{% else %}-{% endif %}₹{{ t.amount|floatformat:2 }}
+              </td>
+              <td class="text-center">
+                <a href="{% url 'tracker:edit_transaction' t.pk %}" class="btn btn-xs btn-outline-secondary me-1">
+                  <i class="bi bi-pencil"></i>
+                </a>
+                <a href="{% url 'tracker:delete_transaction' t.pk %}" class="btn btn-xs btn-outline-danger">
+                  <i class="bi bi-trash"></i>
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <i class="bi bi-inbox fs-1 text-muted"></i>
+        <p class="mt-2 text-muted">No transactions yet.</p>
+        <a href="{% url 'tracker:add_transaction' %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg me-1"></i>Add your first transaction
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Expense Pie Chart
+  const expenseData = {{ expense_by_category|safe }};
+  const pieLabels = Object.keys(expenseData);
+  const pieValues = Object.values(expenseData);
+
+  if (pieLabels.length > 0) {
+    const pieCtx = document.getElementById('expensePieChart').getContext('2d');
+    new Chart(pieCtx, {
+      type: 'doughnut',
+      data: {
+        labels: pieLabels,
+        datasets: [{
+          data: pieValues,
+          backgroundColor: [
+            '#6366f1','#f59e0b','#10b981','#ef4444','#3b82f6',
+            '#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16'
+          ],
+          borderWidth: 3,
+          borderColor: '#1e1e2e',
+          hoverOffset: 12,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            position: 'right',
+            labels: { color: '#e2e8f0', font: { family: 'Inter', size: 12 }, padding: 16 }
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` ₹${ctx.parsed.toFixed(2)}`
+            }
+          }
+        },
+        cutout: '65%',
+      }
+    });
+  }
+
+  // Monthly Bar Chart
+  const monthlyIncome = {{ monthly_income|safe }};
+  const monthlyExpense = {{ monthly_expense|safe }};
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  const barCtx = document.getElementById('monthlyBarChart').getContext('2d');
+  new Chart(barCtx, {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [
+        {
+          label: 'Income',
+          data: monthlyIncome,
+          backgroundColor: 'rgba(16,185,129,0.85)',
+          borderRadius: 6,
+          borderSkipped: false,
+        },
+        {
+          label: 'Expense',
+          data: monthlyExpense,
+          backgroundColor: 'rgba(239,68,68,0.85)',
+          borderRadius: 6,
+          borderSkipped: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: {
+          labels: { color: '#e2e8f0', font: { family: 'Inter', size: 12 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` ₹${ctx.parsed.y.toFixed(2)}`
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#94a3b8', callback: v => '₹' + v }, grid: { color: 'rgba(255,255,255,0.07)' } }
+      }
+    }
+  });
+</script>
+{% endblock %}
